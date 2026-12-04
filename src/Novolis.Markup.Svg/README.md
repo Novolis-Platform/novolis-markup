@@ -14,7 +14,7 @@ Type-safe, fluent SVG document and shape builders for .NET. The package is headl
 dotnet add package Novolis.Markup.Svg
 ```
 
-**Prerequisites:** [.NET 10 SDK](https://dotnet.microsoft.com/download) (`net10.0`).
+**Prerequisites:** [.NET 11 SDK](https://dotnet.microsoft.com/download) (`net11.0`).
 
 ## Quick start
 

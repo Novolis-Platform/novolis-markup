@@ -14,7 +14,7 @@ Fluent Mermaid diagram syntax builder for .NET. Covers the major Mermaid diagram
 dotnet add package Novolis.Markup.Mermaid
 ```
 
-**Prerequisites:** [.NET 10 SDK](https://dotnet.microsoft.com/download) (`net10.0`).
+**Prerequisites:** [.NET 11 SDK](https://dotnet.microsoft.com/download) (`net11.0`).
 
 ## Diagram kinds
 

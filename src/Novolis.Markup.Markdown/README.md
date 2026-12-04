@@ -14,7 +14,7 @@ Fluent GitHub-flavored Markdown document builder for .NET.
 dotnet add package Novolis.Markup.Markdown
 ```
 
-**Prerequisites:** [.NET 10 SDK](https://dotnet.microsoft.com/download) (`net10.0`).
+**Prerequisites:** [.NET 11 SDK](https://dotnet.microsoft.com/download) (`net11.0`).
 
 ## Quick start
 

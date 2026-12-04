@@ -1,10 +1,10 @@
 # Getting started
 
-**novolis-markup** provides fluent builders for GitHub-flavored Markdown and Mermaid diagram syntax on .NET 10.
+**novolis-markup** provides fluent builders for GitHub-flavored Markdown and Mermaid diagram syntax on .NET 11.
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 
 ## Install
 
