@@ -72,6 +72,23 @@ public sealed class MarkdownDocumentParseTests
     }
 
     [Test]
+    public async Task Parse_Table_KeepsEscapedPipeInsideCell()
+    {
+        var md = """
+            | Feature | Markup | Expected |
+            | --- | --- | --- |
+            | Code | `pipe\|safe` | monospace, no broken columns |
+            """;
+        var doc = MarkdownDocument.Parse(md);
+        var table = doc.OfType<IMarkdownTable>().Single();
+        await Assert.That(table.Headers.Count()).IsEqualTo(3);
+        var row = table.Rows.Single().ToArray();
+        await Assert.That(row.Length).IsEqualTo(3);
+        await Assert.That(row[1]).IsEqualTo("`pipe|safe`");
+        await Assert.That(row[2]).IsEqualTo("monospace, no broken columns");
+    }
+
+    [Test]
     public async Task Parse_NestedUnorderedList_PreservesIndent()
     {
         var md = "- parent\n  - child\n    - grandchild";

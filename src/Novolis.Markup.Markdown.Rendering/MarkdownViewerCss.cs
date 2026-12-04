@@ -11,8 +11,8 @@ internal static class MarkdownViewerCss
         ul.contains-task-list { list-style: none; padding-left: 1.5em; }
         .task-list-item { list-style: none; }
         .task-list-item-checkbox { margin: 0 .35em .25em -1.4em; vertical-align: middle; }
-        .mermaid-diagram { margin: 0 0 1.2em; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .mermaid-diagram img { display: block; max-width: none; height: auto; }
+        .mermaid-diagram { margin: 0 0 1.2em; width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+        .mermaid-diagram img { display: block; max-width: none; width: auto; height: auto; }
         .code-block { position: relative; margin: 0 0 1.2em; }
         .code-block-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 .35em; font-size: 12px; }
         .code-block-lang { opacity: .7; text-transform: lowercase; }

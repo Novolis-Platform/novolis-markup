@@ -269,10 +269,10 @@ public class MarkdownDocument() : IMarkdownDocument
 
                 if (tableLines.Count > 0)
                 {
-                    var headers = tableLines[0].Split('|').Select(static x => x.Trim()).ToArray();
+                    var headers = SplitTableCells(tableLines[0]);
                     var rows = tableLines.Skip(1)
-                        .Where(static l => !l.All(static c => c is '-' or '|' or ':' or ' '))
-                        .Select(static x => x.Split('|').Select(static y => y.Trim()))
+                        .Where(static l => !l.All(static c => c is '-' or '|' or ':' or ' ' or '\\'))
+                        .Select(static x => (IEnumerable<string>)SplitTableCells(x))
                         .ToArray();
                     AddSection(new MarkdownTable<string>(headers, rows), tableStart, i - 1, "table");
                 }
@@ -323,6 +323,37 @@ public class MarkdownDocument() : IMarkdownDocument
             ? "callout"
             : "quote";
         addSection(new MarkdownQuote(string.Join('\n', quoteLines)), quoteStart, i - 1, kind);
+    }
+
+    /// <summary>
+    /// Splits a table row on unescaped pipes and turns <c>\|</c> into a literal pipe
+    /// so code spans like <c>`pipe\|safe`</c> stay in one cell.
+    /// </summary>
+    internal static string[] SplitTableCells(string line)
+    {
+        var cells = new List<string>();
+        var buffer = new StringBuilder();
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '\\' && i + 1 < line.Length && line[i + 1] == '|')
+            {
+                buffer.Append('|');
+                i++;
+                continue;
+            }
+
+            if (line[i] == '|')
+            {
+                cells.Add(buffer.ToString().Trim());
+                buffer.Clear();
+                continue;
+            }
+
+            buffer.Append(line[i]);
+        }
+
+        cells.Add(buffer.ToString().Trim());
+        return cells.ToArray();
     }
 
     /// <summary>Nest depth from leading spaces (2 spaces or 1 tab ≈ one level).</summary>

@@ -29,7 +29,7 @@ public class NovolisMarkdownRendererTests
         await Assert.That(html).Contains("width=device-width");
         await Assert.That(html).Contains(".mermaid-diagram");
         await Assert.That(html).Contains("overflow-x: auto");
-        await Assert.That(html).Contains(".mermaid-diagram img { display: block; max-width: none; height: auto; }");
+        await Assert.That(html).Contains(".mermaid-diagram img { display: block; max-width: none; width: auto; height: auto; }");
         await Assert.That(html).Contains("white-space: nowrap");
         await Assert.That(html).Contains("data-theme=\"light\"");
         await Assert.That(html).Contains("color-scheme: light");
