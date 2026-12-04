@@ -7,6 +7,9 @@ public interface IMarkdownDocument : IEnumerable<IMarkdownSection>
     /// <summary>Front matter at the start of the document. Empty when the document has no fields.</summary>
     MarkdownFrontMatter FrontMatter { get; }
 
+    /// <summary>Parse-time issues that block reliable layout of this document.</summary>
+    IReadOnlyList<MarkdownSyntaxIssue> Issues { get; }
+
     /// <summary>
     /// Compiles the markdown sections into a string, ready for writing to a file or whatever.
     /// </summary>
@@ -37,4 +40,7 @@ public interface IMarkdownDocument : IEnumerable<IMarkdownSection>
     /// <param name="key">Field name, such as <c>Title</c> or <c>Tags</c>.</param>
     /// <param name="value">Field value.</param>
     IMarkdownDocument WithFrontMatter(string key, string? value);
+
+    /// <summary>Looks up the source location recorded for <paramref name="section"/> when parsed.</summary>
+    bool TryGetLocation(IMarkdownSection section, out MarkdownLocation location);
 }

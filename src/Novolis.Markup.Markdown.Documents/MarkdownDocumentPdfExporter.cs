@@ -23,14 +23,14 @@ public static class MarkdownDocumentPdfExporter
     }
 
     /// <summary>
-    /// Maps raw Markdown via <see cref="MarkdownDocument.Parse"/> and writes a PDF file.
+    /// Maps raw Markdown via <see cref="MarkdownDocument.Parse(string)"/> and writes a PDF file.
     /// Prefer the <see cref="IMarkdownDocument"/> overloads for fluent documents.
     /// </summary>
     public static void ExportToFile(string markdown, string outputPath, MarkdownPagedExportOptions? options = null) =>
         ExportToFile(MarkdownDocument.Parse(markdown ?? string.Empty), outputPath, options);
 
     /// <summary>
-    /// Maps raw Markdown via <see cref="MarkdownDocument.Parse"/> and returns PDF bytes.
+    /// Maps raw Markdown via <see cref="MarkdownDocument.Parse(string)"/> and returns PDF bytes.
     /// Prefer the <see cref="IMarkdownDocument"/> overloads for fluent documents.
     /// </summary>
     public static byte[] ExportToBytes(string markdown, MarkdownPagedExportOptions? options = null) =>

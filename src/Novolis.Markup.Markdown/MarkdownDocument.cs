@@ -9,9 +9,15 @@ namespace Novolis.Markup.Markdown;
 public class MarkdownDocument() : IMarkdownDocument
 {
     private readonly SortedList<int, IMarkdownSection> _sections = new();
+    private readonly Dictionary<IMarkdownSection, MarkdownLocation> _locations =
+        new(ReferenceEqualityComparer.Instance);
+    private readonly List<MarkdownSyntaxIssue> _issues = [];
 
-    /// <summary>Front matter. Empty until <see cref="WithFrontMatter(MarkdownFrontMatter?)"/> or <see cref="Parse"/> reads one.</summary>
+    /// <summary>Front matter. Empty until <see cref="WithFrontMatter(MarkdownFrontMatter?)"/> or <see cref="Parse(string)"/> reads one.</summary>
     public MarkdownFrontMatter FrontMatter { get; private set; } = MarkdownFrontMatter.Empty;
+
+    /// <inheritdoc />
+    public IReadOnlyList<MarkdownSyntaxIssue> Issues => _issues;
 
     /// <summary>Gets Enumerator</summary>
     public IMarkdownSection this[int index] => _sections[index];
@@ -57,11 +63,31 @@ public class MarkdownDocument() : IMarkdownDocument
     /// <summary>With operation.</summary>
     public IMarkdownDocument With(IEnumerable<IMarkdownSection> sections)
     {
+        if (sections is IMarkdownDocument source)
+            ImportProvenance(source);
         foreach (var section in sections)
         {
             _sections.Add(_sections.Count, section);
         }
         return this;
+    }
+
+    /// <inheritdoc />
+    public bool TryGetLocation(IMarkdownSection section, out MarkdownLocation location) =>
+        _locations.TryGetValue(section, out location!);
+
+    /// <summary>Copies location and issue metadata from <paramref name="source"/> for shared section instances.</summary>
+    public void ImportProvenance(IMarkdownDocument source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        foreach (var section in source)
+        {
+            if (source.TryGetLocation(section, out var location))
+                _locations[section] = location;
+        }
+
+        if (source.Issues.Count > 0)
+            _issues.AddRange(source.Issues);
     }
 
     static readonly Regex OrderedItem = new(@"^(?<indent>\s*)\d+\.\s+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -72,7 +98,14 @@ public class MarkdownDocument() : IMarkdownDocument
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>Parses a Markdown string into a document (front matter, headings, paragraphs with inlines, lists, tables, fences, HR, quotes/callouts).</summary>
-    public static IMarkdownDocument Parse(string markdown)
+    public static IMarkdownDocument Parse(string markdown) =>
+        Parse(markdown, context: null);
+
+    /// <summary>
+    /// Parses Markdown with optional source provenance. Unclosed fences become
+    /// <see cref="MarkdownSyntaxIssue"/> entries and do not emit a swallowed code block.
+    /// </summary>
+    public static IMarkdownDocument Parse(string markdown, MarkdownParseContext? context)
     {
         var document = new MarkdownDocument();
         var text = (markdown ?? string.Empty).Replace("\r\n", "\n").Replace("\r", "\n");
@@ -80,6 +113,25 @@ public class MarkdownDocument() : IMarkdownDocument
             text = text[1..];
         var lines = text.Split('\n');
         var i = 0;
+        var path = context?.Path;
+        var lineOffset = context?.LineOffset ?? 0;
+        string? nearestHeading = null;
+        var blockIndex = 0;
+
+        int FileLine(int zeroBasedIndex) => zeroBasedIndex + 1 + lineOffset;
+
+        void AddSection(IMarkdownSection section, int startZeroBased, int endZeroBasedInclusive, string blockKind)
+        {
+            document._sections.Add(document._sections.Count, section);
+            document._locations[section] = new MarkdownLocation(
+                path,
+                FileLine(startZeroBased),
+                FileLine(endZeroBasedInclusive),
+                nearestHeading,
+                blockKind,
+                blockIndex++);
+        }
+
         if (MarkdownFrontMatter.TryParse(lines, i, out var frontMatter, out var afterFrontMatter))
         {
             document.WithFrontMatter(frontMatter);
@@ -97,6 +149,7 @@ public class MarkdownDocument() : IMarkdownDocument
             var fence = FenceOpen.Match(lines[i]);
             if (fence.Success)
             {
+                var openerZero = i;
                 var lang = fence.Groups[1].Value.Trim();
                 i++;
                 var code = new StringBuilder();
@@ -108,9 +161,22 @@ public class MarkdownDocument() : IMarkdownDocument
                     i++;
                 }
 
-                if (i < lines.Length)
-                    i++; // closing fence
-                document.With(new MarkdownCodeBlock(code.ToString(), lang));
+                if (i >= lines.Length)
+                {
+                    document._issues.Add(new MarkdownSyntaxIssue(
+                        "unclosed-fence",
+                        $"Unclosed code fence starting at line {FileLine(openerZero)}.",
+                        path,
+                        FileLine(openerZero),
+                        FileLine(openerZero),
+                        nearestHeading,
+                        "code-fence"));
+                    break;
+                }
+
+                var closerZero = i;
+                i++; // closing fence
+                AddSection(new MarkdownCodeBlock(code.ToString(), lang), openerZero, closerZero, "code-fence");
                 continue;
             }
 
@@ -118,30 +184,34 @@ public class MarkdownDocument() : IMarkdownDocument
             {
                 // Avoid treating "***" scene breaks that are only asterisks as HR when mid-paragraph;
                 // standalone thematic lines become horizontal rules (mapper → SceneBreak).
-                document.With(new MarkdownHorizontalRule());
+                var hrStart = i;
+                AddSection(new MarkdownHorizontalRule(), hrStart, hrStart, "horizontal-rule");
                 i++;
                 continue;
             }
 
             if (lines[i].StartsWith('#'))
             {
+                var headerStart = i;
                 var header = lines[i];
                 var level = header.TakeWhile(static x => x == '#').Count();
                 var headerText = header[level..].Trim();
-                document.With(new MarkdownHeader(headerText, level));
+                nearestHeading = headerText;
+                AddSection(new MarkdownHeader(headerText, level), headerStart, headerStart, "heading");
                 i++;
-                ConsumeQuoteBlock(document, lines, ref i);
+                ConsumeQuoteBlock(lines, ref i, AddSection);
                 continue;
             }
 
             if (lines[i].StartsWith('>'))
             {
-                ConsumeQuoteBlock(document, lines, ref i);
+                ConsumeQuoteBlock(lines, ref i, AddSection);
                 continue;
             }
 
             if (UnorderedItem.IsMatch(lines[i]) && !ThematicBreak.IsMatch(lines[i]))
             {
+                var listStart = i;
                 var items = new List<string>();
                 while (i < lines.Length && UnorderedItem.IsMatch(lines[i]) && !ThematicBreak.IsMatch(lines[i]))
                 {
@@ -152,12 +222,13 @@ public class MarkdownDocument() : IMarkdownDocument
                     i++;
                 }
 
-                document.With(new MarkdownUnorderedList(items));
+                AddSection(new MarkdownUnorderedList(items), listStart, i - 1, "unordered-list");
                 continue;
             }
 
             if (OrderedItem.IsMatch(lines[i]))
             {
+                var listStart = i;
                 var items = new List<string>();
                 while (i < lines.Length && OrderedItem.IsMatch(lines[i]))
                 {
@@ -168,12 +239,13 @@ public class MarkdownDocument() : IMarkdownDocument
                     i++;
                 }
 
-                document.With(new MarkdownOrderedList(items));
+                AddSection(new MarkdownOrderedList(items), listStart, i - 1, "ordered-list");
                 continue;
             }
 
             if (lines[i].StartsWith('|'))
             {
+                var tableStart = i;
                 var tableLines = new List<string>();
                 while (i < lines.Length && lines[i].StartsWith('|'))
                 {
@@ -188,13 +260,14 @@ public class MarkdownDocument() : IMarkdownDocument
                         .Where(static l => !l.All(static c => c is '-' or '|' or ':' or ' '))
                         .Select(static x => x.Split('|').Select(static y => y.Trim()))
                         .ToArray();
-                    document.With(new MarkdownTable<string>(headers, rows));
+                    AddSection(new MarkdownTable<string>(headers, rows), tableStart, i - 1, "table");
                 }
 
                 continue;
             }
 
             // Paragraph: consume until blank line or block start.
+            var paraStart = i;
             var paraLines = new List<string>();
             while (i < lines.Length
                    && !string.IsNullOrWhiteSpace(lines[i])
@@ -211,14 +284,17 @@ public class MarkdownDocument() : IMarkdownDocument
             }
 
             if (paraLines.Count > 0)
-                document.With(ParseInlineParagraph(string.Join('\n', paraLines)));
+                AddSection(ParseInlineParagraph(string.Join('\n', paraLines)), paraStart, i - 1, "paragraph");
         }
 
         return document;
     }
 
-    static void ConsumeQuoteBlock(IMarkdownDocument document, string[] lines, ref int i)
+    delegate void AddSectionFn(IMarkdownSection section, int startZeroBased, int endZeroBasedInclusive, string blockKind);
+
+    static void ConsumeQuoteBlock(string[] lines, ref int i, AddSectionFn addSection)
     {
+        var quoteStart = i;
         var quoteLines = new List<string>();
         while (i < lines.Length && lines[i].StartsWith('>'))
         {
@@ -226,8 +302,13 @@ public class MarkdownDocument() : IMarkdownDocument
             i++;
         }
 
-        if (quoteLines.Count > 0)
-            document.With(new MarkdownQuote(string.Join('\n', quoteLines)));
+        if (quoteLines.Count == 0)
+            return;
+
+        var kind = quoteLines.Any(static line => line.StartsWith("[!", StringComparison.Ordinal))
+            ? "callout"
+            : "quote";
+        addSection(new MarkdownQuote(string.Join('\n', quoteLines)), quoteStart, i - 1, kind);
     }
 
     /// <summary>Nest depth from leading spaces (2 spaces or 1 tab ≈ one level).</summary>

@@ -201,4 +201,43 @@ public sealed class MarkdownDocumentParseTests
         await Assert.That(doc.ToString()).Contains("# H");
         await Assert.That(doc.ToString()).Contains("body");
     }
+
+    [Test]
+    public async Task Parse_UnclosedFence_ReportsOpenerAndDoesNotEmitCodeBlock()
+    {
+        var md = """
+            # Intro
+
+            ```csharp
+            var broken = true;
+
+            More prose after the opener.
+            """;
+        var doc = MarkdownDocument.Parse(md, new MarkdownParseContext("chapter.md"));
+
+        await Assert.That(doc.OfType<IMarkdownCodeBlock>().Any()).IsFalse();
+        await Assert.That(doc.Issues.Count).IsEqualTo(1);
+        var issue = doc.Issues[0];
+        await Assert.That(issue.Code).IsEqualTo("unclosed-fence");
+        await Assert.That(issue.Path).IsEqualTo("chapter.md");
+        await Assert.That(issue.StartLine).IsEqualTo(3);
+        await Assert.That(issue.NearestHeading).IsEqualTo("Intro");
+        await Assert.That(issue.BlockKind).IsEqualTo("code-fence");
+        await Assert.That(doc.ToString()).Contains("# Intro");
+        await Assert.That(doc.ToString()).DoesNotContain("More prose");
+    }
+
+    [Test]
+    public async Task Parse_WithContext_RecordsLocationOnFence()
+    {
+        var md = "```\ncode\n```\n";
+        var doc = MarkdownDocument.Parse(md, new MarkdownParseContext(@"C:\books\ch.md", LineOffset: 2));
+        var fence = doc.OfType<IMarkdownCodeBlock>().Single();
+        await Assert.That(doc.TryGetLocation(fence, out var location)).IsTrue();
+        await Assert.That(location.Path).IsEqualTo(@"C:\books\ch.md");
+        await Assert.That(location.StartLine).IsEqualTo(3);
+        await Assert.That(location.EndLine).IsEqualTo(5);
+        await Assert.That(location.BlockKind).IsEqualTo("code-fence");
+        await Assert.That(location.BlockIndex).IsEqualTo(0);
+    }
 }

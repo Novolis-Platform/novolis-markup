@@ -138,10 +138,16 @@ public static class MarkdownPagedDocumentMapper
             case DocHeading heading:
                 yield return new Section(
                     [new Heading(heading.Text, System.Math.Clamp(heading.Level, 1, 4))],
-                    new SectionLayout { KeepWithNext = true });
+                    new SectionLayout { KeepWithNext = true })
+                {
+                    Origin = heading.Origin,
+                };
                 yield break;
             case DocParagraph paragraph:
-                yield return new Section([new Text(paragraph.Text)]);
+                yield return new Section([new Text(paragraph.Text)])
+                {
+                    Origin = paragraph.Origin,
+                };
                 yield break;
             case TableBlock table:
                 yield return ToSemanticTable(table);
@@ -150,7 +156,10 @@ public static class MarkdownPagedDocumentMapper
                 yield return ToSemanticColumns(columns);
                 yield break;
             case ImageBlock image when TryToSemanticImage(image, out var semanticImage):
-                yield return new Section([semanticImage]);
+                yield return new Section([semanticImage])
+                {
+                    Origin = image.Origin,
+                };
                 yield break;
             case CodeBlock code:
                 yield return new Section(
@@ -158,7 +167,13 @@ public static class MarkdownPagedDocumentMapper
                         string.Join(
                             Environment.NewLine,
                             code.ResolveLines().Select(static line =>
-                                string.Concat(line.Spans.Select(static span => span.Text)))) )]);
+                                string.Concat(line.Spans.Select(static span => span.Text)))))
+                    {
+                        Origin = code.Origin,
+                    }])
+                {
+                    Origin = code.Origin,
+                };
                 yield break;
             case TextBoxBlock box:
                 yield return new Box(
@@ -166,6 +181,7 @@ public static class MarkdownPagedDocumentMapper
                 {
                     Background = box.Background,
                     BorderColor = box.BorderColor,
+                    Origin = box.Origin,
                 };
                 yield break;
             case SceneBreakBlock scene:
@@ -198,12 +214,16 @@ public static class MarkdownPagedDocumentMapper
                 string.Join(
                     Environment.NewLine,
                     code.ResolveLines().Select(static line =>
-                        string.Concat(line.Spans.Select(static span => span.Text))))),
+                        string.Concat(line.Spans.Select(static span => span.Text)))))
+            {
+                Origin = code.Origin,
+            },
             TextBoxBlock box => new Box(
                 box.Lines.Select(static line => (IContent)new Text(line)))
             {
                 Background = box.Background,
                 BorderColor = box.BorderColor,
+                Origin = box.Origin,
             },
             SceneBreakBlock => new Rule(),
             _ => null,
@@ -263,7 +283,10 @@ public static class MarkdownPagedDocumentMapper
                 RepeatHeader = table.RepeatHeaderOnPageBreak,
                 HeaderBackground = table.HeaderBackground,
                 RuleStyle = table.RuleStyle,
-            });
+            })
+        {
+            Origin = table.Origin,
+        };
     }
 
     static bool TryToSemanticImage(ImageBlock image, out Image semanticImage)
@@ -292,7 +315,7 @@ public static class MarkdownPagedDocumentMapper
     };
 
     /// <summary>
-    /// Maps raw Markdown via <see cref="MarkdownDocument.Parse"/> (Novolis Markdown, not Markdig).
+    /// Maps raw Markdown via <see cref="MarkdownDocument.Parse(string)"/> (Novolis Markdown, not Markdig).
     /// Prefer <see cref="FromDocument"/> for fluent / faithful documents.
     /// </summary>
     public static Document FromMarkdown(string markdown, MarkdownPagedExportOptions? options = null) =>
@@ -332,10 +355,14 @@ public static class MarkdownPagedDocumentMapper
 
         foreach (var section in document)
         {
+            var origin = document.TryGetLocation(section, out var location)
+                ? ToContentOrigin(location)
+                : null;
+
             if (section is IMarkdownHeader { Level: 1 })
             {
                 FlushMeta();
-                AppendSection(blocks, section, options);
+                AppendSection(blocks, section, options, origin);
                 allowDatelineBox = options.EnableChapterDatelineBoxes;
                 continue;
             }
@@ -345,12 +372,21 @@ public static class MarkdownPagedDocumentMapper
 
             allowDatelineBox = false;
             FlushMeta();
-            AppendSection(blocks, section, options);
+            AppendSection(blocks, section, options, origin);
         }
 
         FlushMeta();
         return blocks;
     }
+
+    static ContentOrigin ToContentOrigin(MarkdownLocation location) =>
+        new(
+            location.Path,
+            location.StartLine,
+            location.EndLine,
+            location.NearestHeading,
+            location.BlockKind,
+            location.BlockIndex);
 
     /// <summary>
     /// Legacy <c>[!tag] value</c>, or plain public mirror once a dateline block has started
@@ -460,20 +496,24 @@ public static class MarkdownPagedDocumentMapper
         return lines;
     }
 
-    static void AppendSection(List<DocIBlock> blocks, IMarkdownSection section, MarkdownPagedExportOptions options)
+    static void AppendSection(
+        List<DocIBlock> blocks,
+        IMarkdownSection section,
+        MarkdownPagedExportOptions options,
+        ContentOrigin? origin)
     {
         switch (section)
         {
             case IMarkdownHeader header:
                 var level = System.Math.Clamp(header.Level, 1, 4);
                 if (!string.IsNullOrWhiteSpace(header.Text))
-                    blocks.Add(new DocHeading { Level = level, Text = header.Text.Trim() });
+                    blocks.Add(new DocHeading { Level = level, Text = header.Text.Trim(), Origin = origin });
                 break;
 
             case IMarkdownParagraph paragraph:
                 var para = FlattenParagraph(paragraph);
                 if (!string.IsNullOrWhiteSpace(para))
-                    blocks.Add(new DocParagraph { Text = para });
+                    blocks.Add(new DocParagraph { Text = para, Origin = origin });
                 break;
 
             case IMarkdownHorizontalRule:
@@ -506,6 +546,7 @@ public static class MarkdownPagedDocumentMapper
                             FontSizePt = 9f,
                             LineHeight = 1.35f,
                             TextColor = BodyInk,
+                            Origin = origin,
                         });
                     }
                     else
@@ -516,6 +557,7 @@ public static class MarkdownPagedDocumentMapper
                             StyledLines = styled,
                             Language = language,
                             ShowLineNumbers = options.ShowCodeLineNumbers,
+                            Origin = origin,
                         });
                     }
                 }
@@ -524,11 +566,11 @@ public static class MarkdownPagedDocumentMapper
             case IMarkdownAlert alert:
                 var alertText = string.Join(" ", alert.Text).Trim();
                 if (!string.IsNullOrWhiteSpace(alertText))
-                    blocks.Add(new DocParagraph { Text = alertText });
+                    blocks.Add(new DocParagraph { Text = alertText, Origin = origin });
                 break;
 
             case IMarkdownQuote quote:
-                if (options.UseTextbookChrome && TryMapAdmonition(quote, out var admonition))
+                if (options.UseTextbookChrome && TryMapAdmonition(quote, origin, out var admonition))
                 {
                     blocks.Add(admonition);
                     break;
@@ -536,7 +578,7 @@ public static class MarkdownPagedDocumentMapper
 
                 var quoteText = string.Join(" ", quote.Text).Trim();
                 if (!string.IsNullOrWhiteSpace(quoteText))
-                    blocks.Add(new DocParagraph { Text = quoteText });
+                    blocks.Add(new DocParagraph { Text = quoteText, Origin = origin });
                 break;
 
             case IMarkdownUnorderedList list:
@@ -548,7 +590,11 @@ public static class MarkdownPagedDocumentMapper
                     if (string.IsNullOrWhiteSpace(body))
                         continue;
                     // Hanging indent: 3 spaces per nest level before the bullet.
-                    blocks.Add(new DocParagraph { Text = new string(' ', depth * 3) + "• " + body.Trim() });
+                    blocks.Add(new DocParagraph
+                    {
+                        Text = new string(' ', depth * 3) + "• " + body.Trim(),
+                        Origin = origin,
+                    });
                 }
                 break;
 
@@ -561,17 +607,21 @@ public static class MarkdownPagedDocumentMapper
                     var depth = MarkdownDocument.DecodeNestDepth(item, out var body);
                     if (string.IsNullOrWhiteSpace(body))
                         continue;
-                    blocks.Add(new DocParagraph { Text = new string(' ', depth * 3) + $"{order++}. {body.Trim()}" });
+                    blocks.Add(new DocParagraph
+                    {
+                        Text = new string(' ', depth * 3) + $"{order++}. {body.Trim()}",
+                        Origin = origin,
+                    });
                 }
                 break;
 
             case IMarkdownTable table:
-                AppendTable(blocks, table);
+                AppendTable(blocks, table, origin);
                 break;
         }
     }
 
-    static bool TryMapAdmonition(IMarkdownQuote quote, out TextBoxBlock box)
+    static bool TryMapAdmonition(IMarkdownQuote quote, ContentOrigin? origin, out TextBoxBlock box)
     {
         box = null!;
         var parts = quote.Text.Select(t => t.Trim()).Where(t => t.Length > 0).ToArray();
@@ -605,6 +655,7 @@ public static class MarkdownPagedDocumentMapper
             LineHeight = 1.35f,
             LineGapPt = 1f,
             TextColor = BodyInk,
+            Origin = origin is null ? new ContentOrigin(BlockKind: "callout") : origin with { BlockKind = "callout" },
         };
         return true;
     }
@@ -635,7 +686,7 @@ public static class MarkdownPagedDocumentMapper
             _ => (NoteAccent, NoteFill),
         };
 
-    static void AppendTable(List<DocIBlock> blocks, IMarkdownTable table)
+    static void AppendTable(List<DocIBlock> blocks, IMarkdownTable table, ContentOrigin? origin)
     {
         var headers = table.Headers.Select(h => h.Trim()).Where(h => h.Length > 0).ToArray();
         var rows = table.Rows
@@ -653,6 +704,7 @@ public static class MarkdownPagedDocumentMapper
             ShowHeader = headers.Length > 0,
             RuleStyle = TableRuleStyle.Grid,
             RepeatHeaderOnPageBreak = true,
+            Origin = origin,
         });
     }
 
