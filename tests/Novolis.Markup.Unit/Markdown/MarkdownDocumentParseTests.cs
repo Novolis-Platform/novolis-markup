@@ -203,7 +203,7 @@ public sealed class MarkdownDocumentParseTests
     }
 
     [Test]
-    public async Task Parse_UnclosedFence_ReportsOpenerAndDoesNotEmitCodeBlock()
+    public async Task Parse_UnclosedFence_EmitsCodeAndWarning()
     {
         var md = """
             # Intro
@@ -215,16 +215,41 @@ public sealed class MarkdownDocumentParseTests
             """;
         var doc = MarkdownDocument.Parse(md, new MarkdownParseContext("chapter.md"));
 
-        await Assert.That(doc.OfType<IMarkdownCodeBlock>().Any()).IsFalse();
+        var code = doc.OfType<IMarkdownCodeBlock>().Single();
+        await Assert.That(code.Code).Contains("var broken = true;");
+        await Assert.That(code.Code).Contains("More prose after the opener.");
         await Assert.That(doc.Issues.Count).IsEqualTo(1);
         var issue = doc.Issues[0];
         await Assert.That(issue.Code).IsEqualTo("unclosed-fence");
+        await Assert.That(issue.Severity).IsEqualTo("warning");
+        await Assert.That(issue.IsFatal).IsFalse();
         await Assert.That(issue.Path).IsEqualTo("chapter.md");
         await Assert.That(issue.StartLine).IsEqualTo(3);
         await Assert.That(issue.NearestHeading).IsEqualTo("Intro");
         await Assert.That(issue.BlockKind).IsEqualTo("code-fence");
         await Assert.That(doc.ToString()).Contains("# Intro");
-        await Assert.That(doc.ToString()).DoesNotContain("More prose");
+    }
+
+    [Test]
+    public async Task Parse_FenceWithInfoString_DoesNotTreatLangOpenerAsCloser()
+    {
+        var md = """
+            ```yaml - name: Test with coverage
+              run: dotnet test
+            ```
+
+            ```xml
+            <PropertyGroup />
+            ```
+            """;
+        var doc = MarkdownDocument.Parse(md);
+        var fences = doc.OfType<IMarkdownCodeBlock>().ToArray();
+        await Assert.That(fences.Length).IsEqualTo(2);
+        await Assert.That(fences[0].Language).IsEqualTo("yaml");
+        await Assert.That(fences[0].Code).Contains("run: dotnet test");
+        await Assert.That(fences[1].Language).IsEqualTo("xml");
+        await Assert.That(fences[1].Code).Contains("<PropertyGroup />");
+        await Assert.That(doc.Issues).IsEmpty();
     }
 
     [Test]

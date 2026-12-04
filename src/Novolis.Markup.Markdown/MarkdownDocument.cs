@@ -93,8 +93,14 @@ public class MarkdownDocument() : IMarkdownDocument
     static readonly Regex OrderedItem = new(@"^(?<indent>\s*)\d+\.\s+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
     static readonly Regex UnorderedItem = new(@"^(?<indent>\s*)([-*])\s+", RegexOptions.CultureInvariant | RegexOptions.Compiled);
     static readonly Regex ThematicBreak = new(@"^\s{0,3}([-*_])\1{2,}\s*$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    // Opening fence: optional language plus optional info string (CommonMark).
     static readonly Regex FenceOpen = new(
-        @"^\s{0,3}```(?:\s*([\w+-]+))?\s*$",
+        @"^\s{0,3}```(?:\s*([\w+-]+))?(?:\s+.*)?\s*$",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    // Closing fence: backticks only (no info string), matching CommonMark.
+    static readonly Regex FenceClose = new(
+        @"^\s{0,3}```\s*$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>Parses a Markdown string into a document (front matter, headings, paragraphs with inlines, lists, tables, fences, HR, quotes/callouts).</summary>
@@ -153,8 +159,9 @@ public class MarkdownDocument() : IMarkdownDocument
                 var lang = fence.Groups[1].Value.Trim();
                 i++;
                 var code = new StringBuilder();
-                while (i < lines.Length && !lines[i].TrimStart().StartsWith("```", StringComparison.Ordinal))
+                while (i < lines.Length && !FenceClose.IsMatch(lines[i]))
                 {
+                    // Nested ```lang openers are content, not closers (CommonMark).
                     if (code.Length > 0)
                         code.Append('\n');
                     code.Append(lines[i]);
@@ -163,14 +170,21 @@ public class MarkdownDocument() : IMarkdownDocument
 
                 if (i >= lines.Length)
                 {
+                    // Recover: emit the fence contents and keep parsing nothing further.
+                    AddSection(
+                        new MarkdownCodeBlock(code.ToString(), lang),
+                        openerZero,
+                        System.Math.Max(openerZero, lines.Length - 1),
+                        "code-fence");
                     document._issues.Add(new MarkdownSyntaxIssue(
                         "unclosed-fence",
-                        $"Unclosed code fence starting at line {FileLine(openerZero)}.",
+                        $"Unclosed code fence starting at line {FileLine(openerZero)}; closed at end of file.",
                         path,
                         FileLine(openerZero),
-                        FileLine(openerZero),
+                        FileLine(System.Math.Max(openerZero, lines.Length - 1)),
                         nearestHeading,
-                        "code-fence"));
+                        "code-fence",
+                        Severity: "warning"));
                     break;
                 }
 
