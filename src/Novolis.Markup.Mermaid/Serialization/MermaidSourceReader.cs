@@ -24,49 +24,10 @@ public static class MermaidSourceReader
         while (index < lines.Length && string.IsNullOrWhiteSpace(lines[index]))
             index++;
 
-        if (index < lines.Length && lines[index].Trim() == "---")
-        {
-            index++;
-            var yaml = new List<string>();
-            while (index < lines.Length && lines[index].Trim() != "---")
-            {
-                yaml.Add(lines[index]);
-                index++;
-            }
-
-            if (index >= lines.Length)
-                return false;
-
-            index++;
-            frontMatter = ParseFrontMatter(yaml);
-        }
-
-        while (index < lines.Length)
-        {
-            var line = lines[index];
-            if (string.IsNullOrWhiteSpace(line) || IsComment(line))
-            {
-                index++;
-                continue;
-            }
-
-            header = line.Trim();
-            index++;
-            break;
-        }
-
-        if (header is null)
+        if (!MermaidSourceBodyReader.TryReadFrontMatterBlock(lines, ref index, out frontMatter))
             return false;
 
-        var body = new List<string>();
-        while (index < lines.Length)
-        {
-            body.Add(lines[index]);
-            index++;
-        }
-
-        bodyLines = body;
-        return true;
+        return MermaidSourceBodyReader.TryReadHeaderAndBody(lines, ref index, out header, out bodyLines);
     }
 
     /// <summary>True when the line is a Mermaid <c>%%</c> comment.</summary>
@@ -102,66 +63,4 @@ public static class MermaidSourceReader
         return n;
     }
 
-    static MermaidFrontMatter ParseFrontMatter(IReadOnlyList<string> yaml)
-    {
-        string? title = null, theme = null, look = null, layout = null;
-        var inConfig = false;
-        foreach (var raw in yaml)
-        {
-            var line = raw.TrimEnd();
-            if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#'))
-                continue;
-
-            var trimmed = line.Trim();
-            if (trimmed.Equals("config:", StringComparison.OrdinalIgnoreCase))
-            {
-                inConfig = true;
-                continue;
-            }
-
-            if (!line.StartsWith(' ') && !line.StartsWith('\t') && trimmed.Contains(':') && !trimmed.Equals("config:", StringComparison.OrdinalIgnoreCase))
-                inConfig = false;
-
-            if (TryKv(trimmed, "title", out var titleValue))
-            {
-                title = Unquote(titleValue);
-                continue;
-            }
-
-            if (!inConfig)
-                continue;
-
-            if (TryKv(trimmed, "theme", out var themeValue))
-                theme = Unquote(themeValue);
-            else if (TryKv(trimmed, "look", out var lookValue))
-                look = Unquote(lookValue);
-            else if (TryKv(trimmed, "layout", out var layoutValue))
-                layout = Unquote(layoutValue);
-        }
-
-        return new MermaidFrontMatter
-        {
-            Title = title,
-            Theme = theme,
-            Look = look,
-            Layout = layout,
-        };
-    }
-
-    static bool TryKv(string trimmed, string key, out string value)
-    {
-        value = string.Empty;
-        var prefix = key + ":";
-        if (!trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            return false;
-        value = trimmed[prefix.Length..].Trim();
-        return value.Length > 0;
-    }
-
-    static string Unquote(string value)
-    {
-        if (value.Length >= 2 && ((value[0] == '"' && value[^1] == '"') || (value[0] == '\'' && value[^1] == '\'')))
-            return value[1..^1];
-        return value;
-    }
 }
