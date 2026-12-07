@@ -43,7 +43,7 @@ public static class MarkdownPagedDocumentMapper
         var frontMatter = document.FrontMatter;
         var title = FirstNonEmpty(options.Title, frontMatter.Title) ?? InferTitle(document) ?? "Document";
         var body = MapBody(document, options);
-        var semanticSections = body.SelectMany(ToSemanticSections).ToArray();
+        var semanticSections = body.SelectMany(block => ToSemanticSections(block, options)).ToArray();
 
         var builder = Document.Create(title)
             .Meta(meta =>
@@ -131,20 +131,31 @@ public static class MarkdownPagedDocumentMapper
         return builder.Build();
     }
 
-    static IEnumerable<ISection> ToSemanticSections(IBlock block)
+    static IEnumerable<ISection> ToSemanticSections(IBlock block, MarkdownPagedExportOptions options)
     {
+        var paragraphGap = System.Math.Max(0f, options.Typography.ParagraphSpacingPt);
         switch (block)
         {
             case DocHeading heading:
+                var level = System.Math.Clamp(heading.Level, 1, 4);
+                var afterHeading = level == 1
+                    ? options.Typography.AfterLevel1SpacingPt
+                    : options.Typography.AfterHeadingSpacingPt;
                 yield return new Section(
-                    [new Heading(heading.Text, System.Math.Clamp(heading.Level, 1, 4))],
-                    new SectionLayout { KeepWithNext = true })
+                    [new Heading(heading.Text, level)],
+                    new SectionLayout
+                    {
+                        KeepWithNext = true,
+                        SpaceAfter = System.Math.Max(0f, afterHeading),
+                    })
                 {
                     Origin = heading.Origin,
                 };
                 yield break;
             case DocParagraph paragraph:
-                yield return new Section([new Text(paragraph.Text)])
+                yield return new Section(
+                    [new Text(paragraph.Text)],
+                    new SectionLayout { SpaceAfter = paragraphGap })
                 {
                     Origin = paragraph.Origin,
                 };
@@ -170,22 +181,26 @@ public static class MarkdownPagedDocumentMapper
                                 string.Concat(line.Spans.Select(static span => span.Text)))))
                     {
                         Origin = code.Origin,
-                    }])
+                    }],
+                    new SectionLayout { SpaceAfter = paragraphGap })
                 {
                     Origin = code.Origin,
                 };
                 yield break;
             case TextBoxBlock box:
                 yield return new Box(
-                    box.Lines.Select(static line => (IContent)new Text(line)))
+                    box.Lines.Select(static line => (IContent)new Text(line)),
+                    new SectionLayout { SpaceAfter = paragraphGap })
                 {
                     Background = box.Background,
                     BorderColor = box.BorderColor,
                     Origin = box.Origin,
                 };
                 yield break;
-            case SceneBreakBlock scene:
-                yield return new Section([new Rule()]);
+            case SceneBreakBlock:
+                yield return new Section(
+                    [new Rule()],
+                    new SectionLayout { SpaceAfter = paragraphGap });
                 yield break;
             case LineBreakBlock:
                 yield return new Section([new Spacer(8f)]);

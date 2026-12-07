@@ -232,4 +232,42 @@ public sealed class MarkdownDocumentsPdfTests
         await Assert.That(bytes[0]).IsEqualTo((byte)'%');
         await Assert.That(bytes[1]).IsEqualTo((byte)'P');
     }
+
+    [Test]
+    public async Task Mapper_applies_paragraph_and_heading_space_after_sections()
+    {
+        var md = """
+            # Chapter 1 - Lunch Break
+
+            First paragraph.
+
+            Second paragraph.
+
+            ***
+            """;
+
+        var doc = MarkdownPagedDocumentMapper.FromMarkdown(md, new MarkdownPagedExportOptions
+        {
+            Typography = new Typography
+            {
+                ParagraphSpacingPt = 8f,
+                AfterLevel1SpacingPt = 10f,
+                AfterHeadingSpacingPt = 6f,
+            },
+        });
+
+        var heading = doc.Sections.OfType<DocumentSection>()
+            .Single(section => section.Contents.OfType<Heading>().Any());
+        await Assert.That(heading.Layout.SpaceAfter).IsEqualTo(10f);
+
+        var paragraphs = doc.Sections.OfType<DocumentSection>()
+            .Where(section => section.Contents.OfType<Text>().Any())
+            .ToList();
+        await Assert.That(paragraphs.Count).IsEqualTo(2);
+        await Assert.That(paragraphs.All(section => section.Layout.SpaceAfter == 8f)).IsTrue();
+
+        var scene = doc.Sections.OfType<DocumentSection>()
+            .Single(section => section.Contents.OfType<Rule>().Any());
+        await Assert.That(scene.Layout.SpaceAfter).IsEqualTo(8f);
+    }
 }
