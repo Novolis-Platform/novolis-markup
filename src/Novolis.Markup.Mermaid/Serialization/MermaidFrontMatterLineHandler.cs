@@ -15,7 +15,7 @@ internal static class MermaidFrontMatterLineHandler
             return true;
 
         var trimmed = line.Trim();
-        UpdateConfigScope(trimmed, ref inConfig);
+        UpdateConfigScope(line, ref inConfig);
         if (TryTitle(trimmed, ref title))
             return true;
         if (!inConfig)
@@ -28,17 +28,21 @@ internal static class MermaidFrontMatterLineHandler
     private static bool IsSkippable(string line) =>
         string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#');
 
-    private static void UpdateConfigScope(string trimmed, ref bool inConfig)
+    private static void UpdateConfigScope(string line, ref bool inConfig)
     {
+        var trimmed = line.Trim();
         if (trimmed.Equals("config:", StringComparison.OrdinalIgnoreCase))
         {
             inConfig = true;
             return;
         }
 
-        if (!trimmed.Contains(':') || trimmed.Equals("config:", StringComparison.OrdinalIgnoreCase))
+        if (!trimmed.Contains(':'))
             return;
-        if (!trimmed.StartsWith(' ') && !trimmed.StartsWith('\t'))
+
+        // Nested keys stay inside config. A new top-level key leaves it.
+        // Indent is only visible before Trim.
+        if (!line.StartsWith(' ') && !line.StartsWith('\t'))
             inConfig = false;
     }
 
