@@ -377,6 +377,8 @@ public static class MarkdownPagedDocumentMapper
             if (section is IMarkdownHeader { Level: 1 })
             {
                 FlushMeta();
+                if (blocks.Count > 0)
+                    blocks.Add(new PageBreakBlock());
                 AppendSection(blocks, section, options, origin);
                 allowDatelineBox = options.EnableChapterDatelineBoxes;
                 continue;

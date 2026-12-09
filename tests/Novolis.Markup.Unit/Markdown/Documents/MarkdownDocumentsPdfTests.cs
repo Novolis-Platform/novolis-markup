@@ -270,4 +270,20 @@ public sealed class MarkdownDocumentsPdfTests
             .Single(section => section.Contents.OfType<Rule>().Any());
         await Assert.That(scene.Layout.SpaceAfter).IsEqualTo(8f);
     }
+
+    [Test]
+    public async Task Mapper_starts_each_later_chapter_on_a_new_page()
+    {
+        var doc = MarkdownPagedDocumentMapper.FromMarkdown("""
+            # One
+
+            Alpha.
+
+            # Two
+
+            Beta.
+            """);
+
+        await Assert.That(doc.Sections.OfType<PageBreakSection>().Count()).IsEqualTo(1);
+    }
 }
