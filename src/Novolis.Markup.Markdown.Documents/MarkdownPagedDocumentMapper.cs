@@ -188,14 +188,7 @@ public static class MarkdownPagedDocumentMapper
                 };
                 yield break;
             case TextBoxBlock box:
-                yield return new Box(
-                    box.Lines.Select(static line => (IContent)new Text(line)),
-                    new SectionLayout { SpaceAfter = paragraphGap })
-                {
-                    Background = box.Background,
-                    BorderColor = box.BorderColor,
-                    Origin = box.Origin,
-                };
+                yield return BoxedLines(box, new SectionLayout { SpaceAfter = paragraphGap });
                 yield break;
             case SceneBreakBlock:
                 yield return new Section(
@@ -217,6 +210,16 @@ public static class MarkdownPagedDocumentMapper
         }
     }
 
+    static Box BoxedLines(TextBoxBlock box, SectionLayout? layout = null) =>
+        new(
+            [new Text(string.Join('\n', box.Lines), new ContentStyle { LineHeight = box.LineHeight })],
+            layout)
+        {
+            Background = box.Background,
+            BorderColor = box.BorderColor,
+            Origin = box.Origin,
+        };
+
     static IContent? ToSemanticContent(IBlock block) =>
         block switch
         {
@@ -233,13 +236,7 @@ public static class MarkdownPagedDocumentMapper
             {
                 Origin = code.Origin,
             },
-            TextBoxBlock box => new Box(
-                box.Lines.Select(static line => (IContent)new Text(line)))
-            {
-                Background = box.Background,
-                BorderColor = box.BorderColor,
-                Origin = box.Origin,
-            },
+            TextBoxBlock box => BoxedLines(box),
             SceneBreakBlock => new Rule(),
             _ => null,
         };

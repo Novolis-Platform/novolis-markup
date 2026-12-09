@@ -93,6 +93,12 @@ public sealed class MarkdownDocumentsPdfTests
         await Assert.That(box!.BorderStrokePt).IsGreaterThan(0f);
         await Assert.That(box.Lines.ToArray())
             .IsEquivalentTo(["2497.110 17:40", "System Y982283", "Earth Fleet battlecruiser, Quartermaster's office"]);
+
+        var panel = doc.Sections.OfType<Box>().Single();
+        var lines = panel.Contents.OfType<Text>().Single();
+        await Assert.That(lines.Value).IsEqualTo(
+            "2497.110 17:40\nSystem Y982283\nEarth Fleet battlecruiser, Quartermaster's office");
+        await Assert.That(lines.Style!.LineHeight).IsEqualTo(1.22f);
     }
 
     [Test]
