@@ -178,7 +178,8 @@ public static class MarkdownPagedDocumentMapper
                         string.Join(
                             Environment.NewLine,
                             code.ResolveLines().Select(static line =>
-                                string.Concat(line.Spans.Select(static span => span.Text)))))
+                                string.Concat(line.Spans.Select(static span => span.Text)))),
+                        code.Language)
                     {
                         Origin = code.Origin,
                     }],
@@ -232,7 +233,8 @@ public static class MarkdownPagedDocumentMapper
                 string.Join(
                     Environment.NewLine,
                     code.ResolveLines().Select(static line =>
-                        string.Concat(line.Spans.Select(static span => span.Text)))))
+                        string.Concat(line.Spans.Select(static span => span.Text)))),
+                code.Language)
             {
                 Origin = code.Origin,
             },
@@ -538,6 +540,23 @@ public static class MarkdownPagedDocumentMapper
                 if (!string.IsNullOrWhiteSpace(code.Code))
                 {
                     var lines = code.Code.Replace("\r\n", "\n").TrimEnd().Split('\n');
+                    if (DocumentFence.IsDocument(code.Language))
+                    {
+                        blocks.Add(new CodeBlock
+                        {
+                            Lines = lines,
+                            Language = code.Language,
+                            Background = null,
+                            BorderStrokePt = 0.7f,
+                            BorderColor = DocumentColor.Gray,
+                            FontSizePt = options.Typography.BodyFontSizePt,
+                            LineHeight = 1.35f,
+                            TextColor = BodyInk,
+                            Origin = origin,
+                        });
+                        break;
+                    }
+
                     var language = string.IsNullOrWhiteSpace(code.Language) ? null : code.Language;
                     IReadOnlyList<CodeLine>? styled = null;
                     if (options.HighlightCode)

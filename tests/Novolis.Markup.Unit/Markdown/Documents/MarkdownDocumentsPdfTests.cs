@@ -102,6 +102,60 @@ public sealed class MarkdownDocumentsPdfTests
     }
 
     [Test]
+    public async Task Mapper_sets_plaintext_fences_as_a_document_sheet()
+    {
+        var md = """
+            # Chapter 1
+
+            He unfolded the slip.
+
+            ```plaintext
+            FROM: Port Authority
+            TO: James
+
+            Slip 14 until 18:00.
+            ```
+
+            ```text
+            Berth confirmed.
+            ```
+
+            ```csharp
+            var x = 1;
+            ```
+            """;
+
+        var doc = MarkdownPagedDocumentMapper.FromMarkdown(md, new MarkdownPagedExportOptions
+        {
+            IncludeCover = false,
+            IncludeToc = false,
+        });
+
+        var sheets = doc.Body.OfType<CodeBlock>().Where(block =>
+            block.Language is "plaintext" or "text").ToArray();
+        await Assert.That(sheets.Length).IsEqualTo(2);
+        await Assert.That(sheets[0].Background).IsNull();
+        await Assert.That(sheets[0].BorderStrokePt).IsGreaterThan(0f);
+        await Assert.That(sheets[0].LineHeight).IsEqualTo(1.35f);
+        await Assert.That(sheets[0].Lines.ToArray()).IsEquivalentTo(
+            ["FROM: Port Authority", "TO: James", "", "Slip 14 until 18:00."]);
+        await Assert.That(sheets[1].Lines.ToArray()).IsEquivalentTo(["Berth confirmed."]);
+
+        var prose = doc.Sections.OfType<DocumentSection>()
+            .SelectMany(section => section.Contents)
+            .OfType<Code>()
+            .Where(block => block.Language is "plaintext" or "text")
+            .ToArray();
+        await Assert.That(prose.Length).IsEqualTo(2);
+        await Assert.That(prose[0].Source).IsEqualTo(
+            string.Join(Environment.NewLine, ["FROM: Port Authority", "TO: James", "", "Slip 14 until 18:00."]));
+
+        var listing = doc.Body.OfType<CodeBlock>().Single(block => block.Language == "csharp");
+        await Assert.That(listing.Background).IsNotNull();
+        await Assert.That(listing.Lines).Contains("var x = 1;");
+    }
+
+    [Test]
     public async Task Mapper_groups_plain_public_quotes_into_textbox()
     {
         var md = """
