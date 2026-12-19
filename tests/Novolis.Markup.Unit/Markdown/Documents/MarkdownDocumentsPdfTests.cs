@@ -1,3 +1,4 @@
+using System.Text;
 using Novolis.Documents;
 using Novolis.Markup.Markdown;
 using Novolis.Markup.Markdown.Documents;
@@ -202,6 +203,63 @@ public sealed class MarkdownDocumentsPdfTests
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [Test]
+    public async Task Mapper_fits_tall_figures_inside_the_page_body()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "md-tall-fig-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(
+            Path.Combine(dir, "tower.svg"),
+            """<svg xmlns="http://www.w3.org/2000/svg" width="400" height="2000"><rect width="400" height="2000" fill="#224466"/></svg>""");
+        try
+        {
+            var options = new MarkdownPagedExportOptions
+            {
+                IncludeCover = false,
+                IncludeToc = false,
+                SourceDirectory = dir,
+            };
+            var doc = MarkdownPagedDocumentMapper.FromMarkdown("![Tower](tower.svg)", options);
+            var figure = doc.Body.OfType<ImageBlock>().Single();
+            var bands = new PageSetup { Trim = options.Trim, Margin = options.Margin };
+            var pageBody = options.Trim.Height.Points
+                - options.Margin.Vertical.Points
+                - bands.HeaderBand.Points
+                - bands.FooterBand.Points;
+
+            await Assert.That(figure.HeightPt).IsLessThanOrEqualTo(pageBody);
+            await Assert.That(figure.WidthPt).IsGreaterThan(0f);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Mapper_flattens_mermaid_css_colors_for_print()
+    {
+        var md = """
+            ```mermaid
+            timeline
+                title Selected absolute history
+                1993 : European Union forms
+                2085 : Earth Union and EPA
+            ```
+            """;
+
+        var doc = MarkdownPagedDocumentMapper.FromMarkdown(md, new MarkdownPagedExportOptions
+        {
+            IncludeCover = false,
+            IncludeToc = false,
+        });
+        var figure = doc.Body.OfType<ImageBlock>().Single();
+        var svg = Encoding.UTF8.GetString(figure.Data!);
+        await Assert.That(svg.Contains("var(", StringComparison.Ordinal)).IsFalse();
+        await Assert.That(svg.Contains("color-mix(", StringComparison.OrdinalIgnoreCase)).IsFalse();
+        await Assert.That(svg.Contains("#24292f", StringComparison.OrdinalIgnoreCase)).IsTrue();
     }
 
     [Test]

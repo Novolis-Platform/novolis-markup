@@ -861,10 +861,16 @@ public static class MarkdownPagedDocumentMapper
         MarkdownPagedExportOptions options,
         ContentOrigin? origin)
     {
+        var bands = new PageSetup { Trim = options.Trim, Margin = options.Margin };
         var maxWidth = options.Trim.Width.Points - options.Margin.Horizontal.Points;
-        var maxHeight = options.Trim.Height.Points - options.Margin.Vertical.Points;
+        var maxHeight = options.Trim.Height.Points
+            - options.Margin.Vertical.Points
+            - bands.HeaderBand.Points
+            - bands.FooterBand.Points;
         if (maxWidth < 8f || maxHeight < 8f)
             return false;
+        if (svg)
+            bytes = SvgCssFlatten.Apply(bytes);
         if (!PrintFigure.TrySize(bytes, svg, maxWidth, maxHeight, out var width, out var height))
             return false;
 
