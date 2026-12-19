@@ -307,7 +307,8 @@ public static class MarkdownPagedDocumentMapper
     {
         if (image.Data is { Length: > 0 } data)
         {
-            semanticImage = new Image(data, image.WidthPt, image.HeightPt);
+            var svg = image.Path?.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) == true;
+            semanticImage = new Image(data, image.WidthPt, image.HeightPt, svg);
             return true;
         }
 
@@ -378,7 +379,7 @@ public static class MarkdownPagedDocumentMapper
                 FlushMeta();
                 if (blocks.Count > 0)
                     blocks.Add(new PageBreakBlock());
-                AppendSection(blocks, section, options, origin);
+                AppendSection(blocks, section, options, origin, SourceDirectory(origin, options));
                 allowDatelineBox = options.EnableChapterDatelineBoxes;
                 continue;
             }
@@ -388,11 +389,23 @@ public static class MarkdownPagedDocumentMapper
 
             allowDatelineBox = false;
             FlushMeta();
-            AppendSection(blocks, section, options, origin);
+            AppendSection(blocks, section, options, origin, SourceDirectory(origin, options));
         }
 
         FlushMeta();
         return blocks;
+    }
+
+    static string? SourceDirectory(ContentOrigin? origin, MarkdownPagedExportOptions options)
+    {
+        if (!string.IsNullOrWhiteSpace(origin?.Path))
+        {
+            var directory = Path.GetDirectoryName(origin.Path);
+            if (!string.IsNullOrWhiteSpace(directory))
+                return directory;
+        }
+
+        return options.SourceDirectory;
     }
 
     static ContentOrigin ToContentOrigin(MarkdownLocation location) =>
@@ -516,7 +529,8 @@ public static class MarkdownPagedDocumentMapper
         List<DocIBlock> blocks,
         IMarkdownSection section,
         MarkdownPagedExportOptions options,
-        ContentOrigin? origin)
+        ContentOrigin? origin,
+        string? sourceDirectory)
     {
         switch (section)
         {
@@ -527,9 +541,7 @@ public static class MarkdownPagedDocumentMapper
                 break;
 
             case IMarkdownParagraph paragraph:
-                var para = FlattenParagraph(paragraph);
-                if (!string.IsNullOrWhiteSpace(para))
-                    blocks.Add(new DocParagraph { Text = para, Origin = origin });
+                AppendParagraph(blocks, paragraph, options, origin, sourceDirectory);
                 break;
 
             case IMarkdownHorizontalRule:
@@ -540,6 +552,9 @@ public static class MarkdownPagedDocumentMapper
                 if (!string.IsNullOrWhiteSpace(code.Code))
                 {
                     var lines = code.Code.Replace("\r\n", "\n").TrimEnd().Split('\n');
+                    if (IsMermaid(code.Language) && TryAddMermaid(blocks, code.Code, options, origin))
+                        break;
+
                     if (DocumentFence.IsDocument(code.Language))
                     {
                         blocks.Add(new CodeBlock
@@ -754,39 +769,117 @@ public static class MarkdownPagedDocumentMapper
         return null;
     }
 
-    static string FlattenParagraph(IMarkdownParagraph paragraph)
+    static void AppendParagraph(
+        List<DocIBlock> blocks,
+        IMarkdownParagraph paragraph,
+        MarkdownPagedExportOptions options,
+        ContentOrigin? origin,
+        string? sourceDirectory)
     {
-        var builder = new StringBuilder();
-        string? pendingLinkText = null;
-
+        var text = new StringBuilder();
+        string? pendingAlt = null;
         foreach (var inline in paragraph.Items)
         {
-            switch (inline.Type)
+            if (inline.Type == MarkdownParagraphItemType.ImageAlt)
             {
-                case MarkdownParagraphItemType.LinkText:
-                    pendingLinkText = inline.Text;
-                    break;
-                case MarkdownParagraphItemType.Link:
-                    builder.Append(pendingLinkText ?? string.Empty);
-                    pendingLinkText = null;
-                    break;
-                case MarkdownParagraphItemType.NewLine:
-                    builder.Append(' ');
-                    break;
-                default:
-                    if (pendingLinkText is not null)
-                    {
-                        builder.Append(pendingLinkText);
-                        pendingLinkText = null;
-                    }
-                    builder.Append(inline.Text);
-                    break;
+                FlushParagraphText(blocks, text, origin);
+                pendingAlt = inline.Text;
+                continue;
             }
+
+            if (inline.Type == MarkdownParagraphItemType.Image)
+            {
+                FlushParagraphText(blocks, text, origin);
+                if (!TryAddFigure(blocks, inline.Text, options, origin, sourceDirectory)
+                    && !string.IsNullOrWhiteSpace(pendingAlt))
+                {
+                    blocks.Add(new DocParagraph { Text = pendingAlt.Trim(), Origin = origin });
+                }
+
+                pendingAlt = null;
+                continue;
+            }
+
+            if (pendingAlt is not null)
+            {
+                text.Append(pendingAlt);
+                pendingAlt = null;
+            }
+
+            AppendInline(text, inline);
         }
 
-        if (pendingLinkText is not null)
-            builder.Append(pendingLinkText);
+        if (pendingAlt is not null)
+            text.Append(pendingAlt);
+        FlushParagraphText(blocks, text, origin);
+    }
 
-        return builder.ToString().Trim();
+    static void AppendInline(StringBuilder text, IMarkdownParagraphItem inline)
+    {
+        if (inline.Type == MarkdownParagraphItemType.NewLine)
+            text.Append(' ');
+        else if (inline.Type != MarkdownParagraphItemType.Link)
+            text.Append(inline.Text);
+    }
+
+    static void FlushParagraphText(List<DocIBlock> blocks, StringBuilder text, ContentOrigin? origin)
+    {
+        var para = text.ToString().Trim();
+        text.Clear();
+        if (para.Length > 0)
+            blocks.Add(new DocParagraph { Text = para, Origin = origin });
+    }
+
+    static bool TryAddMermaid(List<DocIBlock> blocks, string source, MarkdownPagedExportOptions options, ContentOrigin? origin)
+    {
+        var svg = Novolis.Markup.Mermaid.Rendering.MermaidSvgRenderer.TryRenderSvg(
+            source,
+            Novolis.Markup.Mermaid.Rendering.MermaidRenderTheme.GitHubLight);
+        if (string.IsNullOrWhiteSpace(svg))
+            return false;
+
+        var bytes = Encoding.UTF8.GetBytes(svg);
+        return TryAddSizedFigure(blocks, bytes, svg: true, options, origin);
+    }
+
+    static bool TryAddFigure(
+        List<DocIBlock> blocks,
+        string? url,
+        MarkdownPagedExportOptions options,
+        ContentOrigin? origin,
+        string? sourceDirectory)
+    {
+        if (!PrintFigure.TryLoad(url, sourceDirectory, out var bytes, out var svg))
+            return false;
+        return TryAddSizedFigure(blocks, bytes, svg, options, origin);
+    }
+
+    static bool TryAddSizedFigure(
+        List<DocIBlock> blocks,
+        byte[] bytes,
+        bool svg,
+        MarkdownPagedExportOptions options,
+        ContentOrigin? origin)
+    {
+        var maxWidth = options.Trim.Width.Points - options.Margin.Horizontal.Points;
+        var maxHeight = options.Trim.Height.Points - options.Margin.Vertical.Points;
+        if (maxWidth < 8f || maxHeight < 8f)
+            return false;
+        if (!PrintFigure.TrySize(bytes, svg, maxWidth, maxHeight, out var width, out var height))
+            return false;
+
+        blocks.Add(PrintFigure.Block(bytes, svg, width, height, origin));
+        return true;
+    }
+
+    static bool IsMermaid(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+            return false;
+        var token = language.Trim();
+        var split = token.IndexOfAny([' ', '\t']);
+        if (split >= 0)
+            token = token[..split];
+        return token.Equals("mermaid", StringComparison.OrdinalIgnoreCase);
     }
 }

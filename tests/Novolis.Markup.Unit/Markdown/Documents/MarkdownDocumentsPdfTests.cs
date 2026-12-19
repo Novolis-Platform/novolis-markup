@@ -156,6 +156,55 @@ public sealed class MarkdownDocumentsPdfTests
     }
 
     [Test]
+    public async Task Mapper_places_svg_and_mermaid_as_figures()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "md-fig-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(
+            Path.Combine(dir, "mark.svg"),
+            """<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" fill="#224466"/></svg>""");
+        try
+        {
+            var md = """
+                Chart.
+
+                ![Mark](mark.svg)
+
+                ```mermaid
+                flowchart LR
+                  A --> B
+                ```
+                """;
+
+            var doc = MarkdownPagedDocumentMapper.FromMarkdown(md, new MarkdownPagedExportOptions
+            {
+                IncludeCover = false,
+                IncludeToc = false,
+                SourceDirectory = dir,
+            });
+
+            var figures = doc.Body.OfType<ImageBlock>().ToArray();
+            await Assert.That(figures.Length).IsEqualTo(2);
+            await Assert.That(figures[0].WidthPt).IsGreaterThan(0f);
+            await Assert.That(figures[0].HeightPt).IsGreaterThan(0f);
+            await Assert.That(figures[1].Data!.Length).IsGreaterThan(figures[0].Data!.Length);
+            await Assert.That(doc.Body.OfType<CodeBlock>().Any()).IsFalse();
+
+            var semantic = doc.Sections.OfType<DocumentSection>()
+                .SelectMany(section => section.Contents)
+                .OfType<Image>()
+                .ToArray();
+            await Assert.That(semantic.Length).IsEqualTo(2);
+            await Assert.That(semantic[0].Source).IsTypeOf<SvgImageSource>();
+            await Assert.That(semantic[1].Source).IsTypeOf<SvgImageSource>();
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Mapper_groups_plain_public_quotes_into_textbox()
     {
         var md = """

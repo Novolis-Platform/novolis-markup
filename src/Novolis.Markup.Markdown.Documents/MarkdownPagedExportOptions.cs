@@ -86,4 +86,10 @@ public sealed class MarkdownPagedExportOptions
 
     /// <summary>When true (typically with textbook chrome), apply lightweight syntax highlighting to fences.</summary>
     public bool HighlightCode { get; init; }
+
+    /// <summary>
+    /// Directory used to resolve relative image paths when a section has no source file.
+    /// A parsed file path on the section takes precedence.
+    /// </summary>
+    public string? SourceDirectory { get; init; }
 }

@@ -15,6 +15,8 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
     <PackageReference Include="SkiaSharp.NativeAssets.macOS" />
+    <PackageReference Include="Svg.Skia" />
     <ProjectReference Include="..\Novolis.Markup.Markdown\Novolis.Markup.Markdown.csproj" />
+    <ProjectReference Include="..\Novolis.Markup.Mermaid.Rendering\Novolis.Markup.Mermaid.Rendering.csproj" />
   </ItemGroup>
 </Project>
