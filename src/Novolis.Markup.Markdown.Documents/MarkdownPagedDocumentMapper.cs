@@ -142,7 +142,7 @@ public static class MarkdownPagedDocumentMapper
                     ? options.Typography.AfterLevel1SpacingPt
                     : options.Typography.AfterHeadingSpacingPt;
                 yield return new Section(
-                    [new Heading(heading.Text, level)],
+                    [new Heading(heading.Text, level, InOutline: heading.InOutline)],
                     new SectionLayout
                     {
                         KeepWithNext = true,
@@ -224,7 +224,7 @@ public static class MarkdownPagedDocumentMapper
     static IContent? ToSemanticContent(IBlock block) =>
         block switch
         {
-            DocHeading heading => new Heading(heading.Text, System.Math.Clamp(heading.Level, 1, 6)),
+            DocHeading heading => new Heading(heading.Text, System.Math.Clamp(heading.Level, 1, 6), InOutline: heading.InOutline),
             DocParagraph paragraph => new Text(paragraph.Text),
             TableBlock table => ToSemanticTable(table),
             ColumnsBlock columns => ToSemanticColumns(columns),
@@ -537,7 +537,13 @@ public static class MarkdownPagedDocumentMapper
             case IMarkdownHeader header:
                 var level = System.Math.Clamp(header.Level, 1, 6);
                 if (!string.IsNullOrWhiteSpace(header.Text))
-                    blocks.Add(new DocHeading { Level = level, Text = header.Text.Trim(), Origin = origin });
+                    blocks.Add(new DocHeading
+                    {
+                        Level = level,
+                        Text = header.Text.Trim(),
+                        Origin = origin,
+                        InOutline = header.IncludeInOutline,
+                    });
                 break;
 
             case IMarkdownParagraph paragraph:
@@ -630,37 +636,11 @@ public static class MarkdownPagedDocumentMapper
                 break;
 
             case IMarkdownUnorderedList list:
-                foreach (var item in list.Items)
-                {
-                    if (string.IsNullOrWhiteSpace(item))
-                        continue;
-                    var depth = MarkdownDocument.DecodeNestDepth(item, out var body);
-                    if (string.IsNullOrWhiteSpace(body))
-                        continue;
-                    // Hanging indent: 3 spaces per nest level before the bullet.
-                    blocks.Add(new DocParagraph
-                    {
-                        Text = new string(' ', depth * 3) + "• " + body.Trim(),
-                        Origin = origin,
-                    });
-                }
+                AppendList(blocks, list.Items, ordered: false, origin);
                 break;
 
             case IMarkdownOrderedList list:
-                var order = 1;
-                foreach (var item in list.Items)
-                {
-                    if (string.IsNullOrWhiteSpace(item))
-                        continue;
-                    var depth = MarkdownDocument.DecodeNestDepth(item, out var body);
-                    if (string.IsNullOrWhiteSpace(body))
-                        continue;
-                    blocks.Add(new DocParagraph
-                    {
-                        Text = new string(' ', depth * 3) + $"{order++}. {body.Trim()}",
-                        Origin = origin,
-                    });
-                }
+                AppendList(blocks, list.Items, ordered: true, origin);
                 break;
 
             case IMarkdownTable table:
@@ -736,9 +716,9 @@ public static class MarkdownPagedDocumentMapper
 
     static void AppendTable(List<DocIBlock> blocks, IMarkdownTable table, ContentOrigin? origin)
     {
-        var headers = table.Headers.Select(h => h.Trim()).Where(h => h.Length > 0).ToArray();
+        var headers = table.Headers.Select(h => FlattenInline(h.Trim())).Where(h => h.Length > 0).ToArray();
         var rows = table.Rows
-            .Select(r => (IReadOnlyList<string>)r.Select(c => c.Trim()).ToArray())
+            .Select(r => (IReadOnlyList<string>)r.Select(c => FlattenInline(c.Trim())).ToArray())
             .Where(r => r.Count > 0)
             .ToArray();
 
@@ -812,6 +792,43 @@ public static class MarkdownPagedDocumentMapper
         if (pendingAlt is not null)
             text.Append(pendingAlt);
         FlushParagraphText(blocks, text, origin);
+    }
+
+    static void AppendList(List<DocIBlock> blocks, IEnumerable<string> items, bool ordered, ContentOrigin? origin)
+    {
+        var lines = new List<string>();
+        var order = 1;
+        foreach (var item in items)
+        {
+            if (string.IsNullOrWhiteSpace(item))
+                continue;
+            var depth = MarkdownDocument.DecodeNestDepth(item, out var body);
+            var text = FlattenInline(body);
+            if (string.IsNullOrWhiteSpace(text))
+                continue;
+            var marker = ordered ? $"{order++}. " : "• ";
+            lines.Add(new string(' ', depth * 3) + marker + text);
+        }
+
+        if (lines.Count == 0)
+            return;
+
+        blocks.Add(new DocParagraph
+        {
+            Text = string.Join('\n', lines),
+            Origin = origin,
+        });
+    }
+
+    static string FlattenInline(string markdown)
+    {
+        if (string.IsNullOrWhiteSpace(markdown))
+            return string.Empty;
+
+        var text = new StringBuilder();
+        foreach (var inline in MarkdownDocument.ParseInlineParagraph(markdown).Items)
+            AppendInline(text, inline);
+        return text.ToString().Trim();
     }
 
     static void AppendInline(StringBuilder text, IMarkdownParagraphItem inline)

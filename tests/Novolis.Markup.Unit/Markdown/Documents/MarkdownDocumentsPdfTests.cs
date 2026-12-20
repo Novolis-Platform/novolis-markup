@@ -439,6 +439,26 @@ public sealed class MarkdownDocumentsPdfTests
     }
 
     [Test]
+    public async Task Mapper_keeps_list_items_together_and_flattens_inline_markup()
+    {
+        var doc = MarkdownPagedDocumentMapper.FromMarkdown("""
+            # Station
+
+            - **Type:** Mid-tier [orbital station](duckville.md)
+            - **Function:** Repair
+            """);
+
+        var lists = doc.Sections.OfType<DocumentSection>()
+            .SelectMany(static section => section.Contents.OfType<Text>())
+            .Where(static text => text.Value.Contains('•', StringComparison.Ordinal))
+            .ToArray();
+        await Assert.That(lists.Length).IsEqualTo(1);
+        await Assert.That(lists[0].Value).IsEqualTo("• Type: Mid-tier orbital station\n• Function: Repair");
+        await Assert.That(lists[0].Value).DoesNotContain("**");
+        await Assert.That(lists[0].Value).DoesNotContain("](");
+    }
+
+    [Test]
     public async Task Mapper_keeps_heading_levels_through_six()
     {
         var doc = MarkdownPagedDocumentMapper.FromMarkdown("""

@@ -9,4 +9,7 @@ public interface IMarkdownHeader : IMarkdownSection
     /// <summary>Level.</summary>
     
     int Level { get; }
+
+    /// <summary>When false, the heading still prints but is omitted from the PDF outline.</summary>
+    bool IncludeInOutline { get; }
 }

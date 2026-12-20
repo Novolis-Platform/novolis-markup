@@ -382,7 +382,7 @@ public class MarkdownDocument() : IMarkdownDocument
     }
 
     /// <summary>Parses common inline markers into paragraph items.</summary>
-    internal static IMarkdownParagraph ParseInlineParagraph(string text)
+    public static IMarkdownParagraph ParseInlineParagraph(string text)
     {
         var paragraph = new MarkdownParagraph();
         var i = 0;

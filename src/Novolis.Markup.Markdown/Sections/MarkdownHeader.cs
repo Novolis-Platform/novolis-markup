@@ -2,14 +2,17 @@
 namespace Novolis.Markup.Markdown;
 
 /// <summary>Represents MarkdownHeader.</summary>
-public class MarkdownHeader(string text, int level = 1) : IMarkdownHeader
+public class MarkdownHeader(string text, int level = 1, bool includeInOutline = true) : IMarkdownHeader
 {
     /// <summary>Text.</summary>
     public string Text { get; } = text;
-/// <summary>ToString operation.</summary>
 
+    /// <summary>Level.</summary>
     public int Level { get; } = level;
-/// <summary>ToString operation.</summary>
 
+    /// <inheritdoc />
+    public bool IncludeInOutline { get; } = includeInOutline;
+
+    /// <summary>ToString operation.</summary>
     public override string ToString() => $"{new string('#', Level)} {Text}{new string(IMarkdownHeader.NewLine, 1)}";
 }
