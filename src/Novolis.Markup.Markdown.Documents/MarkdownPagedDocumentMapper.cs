@@ -835,6 +835,11 @@ public static class MarkdownPagedDocumentMapper
     {
         if (inline.Type == MarkdownParagraphItemType.NewLine)
             text.Append(' ');
+        else if (inline.Type is MarkdownParagraphItemType.Bold
+            or MarkdownParagraphItemType.Italic
+            or MarkdownParagraphItemType.Strikethrough
+            or MarkdownParagraphItemType.Underline)
+            text.Append(FlattenInline(inline.Text));
         else if (inline.Type != MarkdownParagraphItemType.Link)
             text.Append(inline.Text);
     }

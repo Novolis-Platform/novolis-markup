@@ -445,6 +445,7 @@ public sealed class MarkdownDocumentsPdfTests
             # Station
 
             - **Type:** Mid-tier [orbital station](duckville.md)
+            - **[Bridge](bridge.md)** notes
             - **Function:** Repair
             """);
 
@@ -453,7 +454,7 @@ public sealed class MarkdownDocumentsPdfTests
             .Where(static text => text.Value.Contains('•', StringComparison.Ordinal))
             .ToArray();
         await Assert.That(lists.Length).IsEqualTo(1);
-        await Assert.That(lists[0].Value).IsEqualTo("• Type: Mid-tier orbital station\n• Function: Repair");
+        await Assert.That(lists[0].Value).IsEqualTo("• Type: Mid-tier orbital station\n• Bridge notes\n• Function: Repair");
         await Assert.That(lists[0].Value).DoesNotContain("**");
         await Assert.That(lists[0].Value).DoesNotContain("](");
     }
