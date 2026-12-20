@@ -137,7 +137,7 @@ public static class MarkdownPagedDocumentMapper
         switch (block)
         {
             case DocHeading heading:
-                var level = System.Math.Clamp(heading.Level, 1, 4);
+                var level = System.Math.Clamp(heading.Level, 1, 6);
                 var afterHeading = level == 1
                     ? options.Typography.AfterLevel1SpacingPt
                     : options.Typography.AfterHeadingSpacingPt;
@@ -224,7 +224,7 @@ public static class MarkdownPagedDocumentMapper
     static IContent? ToSemanticContent(IBlock block) =>
         block switch
         {
-            DocHeading heading => new Heading(heading.Text, System.Math.Clamp(heading.Level, 1, 4)),
+            DocHeading heading => new Heading(heading.Text, System.Math.Clamp(heading.Level, 1, 6)),
             DocParagraph paragraph => new Text(paragraph.Text),
             TableBlock table => ToSemanticTable(table),
             ColumnsBlock columns => ToSemanticColumns(columns),
@@ -535,7 +535,7 @@ public static class MarkdownPagedDocumentMapper
         switch (section)
         {
             case IMarkdownHeader header:
-                var level = System.Math.Clamp(header.Level, 1, 4);
+                var level = System.Math.Clamp(header.Level, 1, 6);
                 if (!string.IsNullOrWhiteSpace(header.Text))
                     blocks.Add(new DocHeading { Level = level, Text = header.Text.Trim(), Origin = origin });
                 break;

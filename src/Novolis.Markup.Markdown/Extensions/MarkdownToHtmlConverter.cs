@@ -55,7 +55,7 @@ public static class MarkdownToHtmlConverter
     };
 
     private static HtmlElement ConvertHeader(IMarkdownHeader header, MarkdownHtmlActionSink? actions) =>
-        HtmlMarkup.H((int)header.Level, h => AppendInlines(h, MarkdownDocument.ParseInlineParagraph(header.Text), actions));
+        HtmlMarkup.H(System.Math.Clamp((int)header.Level, 1, 6), h => AppendInlines(h, MarkdownDocument.ParseInlineParagraph(header.Text), actions));
 
     private static HtmlElement ConvertQuote(IMarkdownQuote quote, MarkdownHtmlActionSink? actions)
     {

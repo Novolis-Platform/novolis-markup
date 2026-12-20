@@ -439,6 +439,38 @@ public sealed class MarkdownDocumentsPdfTests
     }
 
     [Test]
+    public async Task Mapper_keeps_heading_levels_through_six()
+    {
+        var doc = MarkdownPagedDocumentMapper.FromMarkdown("""
+            # Politics
+
+            ## Factions
+
+            ### Galactic Confederation
+
+            #### Law
+
+            ##### Guardianship
+
+            ###### Scope
+            """);
+
+        var headings = doc.Sections.OfType<DocumentSection>()
+            .SelectMany(static section => section.Contents.OfType<Heading>())
+            .Select(static heading => (heading.Value, heading.Level))
+            .ToArray();
+        await Assert.That(headings).IsEquivalentTo(
+        [
+            ("Politics", 1),
+            ("Factions", 2),
+            ("Galactic Confederation", 3),
+            ("Law", 4),
+            ("Guardianship", 5),
+            ("Scope", 6),
+        ]);
+    }
+
+    [Test]
     public async Task Mapper_starts_each_later_chapter_on_a_new_page()
     {
         var doc = MarkdownPagedDocumentMapper.FromMarkdown("""
