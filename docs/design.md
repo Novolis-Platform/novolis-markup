@@ -10,6 +10,7 @@ Programmatic construction of **Markdown** and **Mermaid** text without templates
 |---------|----------------|
 | `Novolis.Markup.Markdown` | Section-based GFM documents (headers, lists, tables, alerts, code blocks) and optional HTML export |
 | `Novolis.Markup.Markdown.Rendering` | Themed HTML documents / file export via Novolis Markdown |
+| `Novolis.Markup.Markdown.Site` | Markdown site factory with GitHub-relative navigation and comparable HTML |
 | `Novolis.Markup.Markdown.Documents` | Markdown → semantic `Document` / PDF via Documents.Skia |
 | `Novolis.Markup.Mermaid` | Diagram builders (flowchart, sequence, class, state, ER, gantt, mindmap, C4, and more) emitting Mermaid source |
 

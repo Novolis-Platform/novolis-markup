@@ -35,7 +35,7 @@
 <!-- novolis-marketing:end -->
 <!-- novolis-package-index:start -->
 > **GitHub Packages shows this repository README on every package page** (upstream limitation).
-> Open the **package README** for install and quick start — embedded in each .nupkg and linked below.
+> Open the **package README** for install and quick start — embedded in each `.nupkg` and linked below.
 
 ## Published packages
 
@@ -46,13 +46,15 @@
 | `Novolis.Markup.Markdown.Documents` | `dotnet add package Novolis.Markup.Markdown.Documents` | [README](https://github.com/Novolis-Platform/novolis-markup/blob/main/src/Novolis.Markup.Markdown.Documents/README.md) |
 | `Novolis.Markup.Markdown.Mermaid.Rendering` | `dotnet add package Novolis.Markup.Markdown.Mermaid.Rendering` | [README](https://github.com/Novolis-Platform/novolis-markup/blob/main/src/Novolis.Markup.Markdown.Mermaid.Rendering/README.md) |
 | `Novolis.Markup.Markdown.Rendering` | `dotnet add package Novolis.Markup.Markdown.Rendering` | [README](https://github.com/Novolis-Platform/novolis-markup/blob/main/src/Novolis.Markup.Markdown.Rendering/README.md) |
+| `Novolis.Markup.Markdown.Site` | `dotnet add package Novolis.Markup.Markdown.Site` | [README](https://github.com/Novolis-Platform/novolis-markup/blob/main/src/Novolis.Markup.Markdown.Site/README.md) |
 | `Novolis.Markup.Mermaid` | `dotnet add package Novolis.Markup.Mermaid` | [README](https://github.com/Novolis-Platform/novolis-markup/blob/main/src/Novolis.Markup.Mermaid/README.md) |
 | `Novolis.Markup.Mermaid.Rendering` | `dotnet add package Novolis.Markup.Mermaid.Rendering` | [README](https://github.com/Novolis-Platform/novolis-markup/blob/main/src/Novolis.Markup.Mermaid.Rendering/README.md) |
 | `Novolis.Markup.Svg` | `dotnet add package Novolis.Markup.Svg` | [README](https://github.com/Novolis-Platform/novolis-markup/blob/main/src/Novolis.Markup.Svg/README.md) |
 
-For NuGet.org and Visual Studio, the **embedded** README.md inside each package is authoritative.
+For NuGet.org and Visual Studio, the **embedded** `README.md` inside each package is authoritative.
 
 <!-- novolis-package-index:end -->
+
 # novolis-markup
 
 Programmatic Markdown, Mermaid, and manuscript tooling for .NET — migrated from [Frank.Markdown](https://github.com/frankhaugen/Frank.Markdown) and [Frank.Mermaid](https://github.com/frankhaugen/Frank.Mermaid) (wave 10).
@@ -63,6 +65,7 @@ Programmatic Markdown, Mermaid, and manuscript tooling for .NET — migrated fro
 |---------|-------------|
 | `Novolis.Markup.Markdown` | Fluent GitHub-flavored Markdown document builder |
 | `Novolis.Markup.Markdown.Rendering` | Themed HTML export via Novolis Markdown |
+| `Novolis.Markup.Markdown.Site` | Markdown site factory with GitHub-relative navigation and comparable HTML |
 | `Novolis.Markup.Markdown.Mermaid.Rendering` | Fenced `mermaid` blocks → headless SVG in Markdown HTML |
 | `Novolis.Markup.Markdown.Documents` | Fluent Markdown → semantic `Document` / PDF via Documents.Skia |
 | `Novolis.Markup.Mermaid` | Fluent Mermaid diagram syntax builder (flowchart, sequence, gantt, …) |
@@ -125,4 +128,3 @@ dotnet test Novolis.Markup.slnx
 | `novolis-avalonia` | Markdown/Mermaid UI controls |
 | `novolis-apps` | Books Mobile, Books Writer Studio consumers |
 | `novolis-codegen` | Reflection class diagrams |
-

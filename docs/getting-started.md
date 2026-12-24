@@ -29,6 +29,16 @@ string markdown = doc.ToString();
 string html = doc.ToHtml();
 ```
 
+## Markdown site quick start
+
+```csharp
+using Novolis.Markup.Markdown;
+
+var site = MarkdownSite.Create("Product notes");
+site.Page("overview", "Overview", md => md.WithHeader("Overview", 2));
+site.Write("out/notes");
+```
+
 ## Mermaid quick start
 
 ```csharp

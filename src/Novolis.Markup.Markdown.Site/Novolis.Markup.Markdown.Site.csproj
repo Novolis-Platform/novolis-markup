@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Novolis.Markup.Markdown.Site</PackageId>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>Novolis.Markup.Markdown</RootNamespace>
+    <Description>Markdown site factory that emits GitHub-relative navigation and comparable HTML.</Description>
+    <PackageTags>markdown;site;navigation;html;github;csharp;dotnet</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Novolis.Markup.Markdown\Novolis.Markup.Markdown.csproj" />
+    <ProjectReference Include="..\Novolis.Markup.Markdown.Rendering\Novolis.Markup.Markdown.Rendering.csproj" />
+  </ItemGroup>
+</Project>
